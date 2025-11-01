@@ -1,0 +1,105 @@
+{% extends 'gestion/base.html' %}
+
+{% block title %}Bilan: {{ client.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Bilan dial: <span class="text-info">{{ client.name }}</span></h1>
+    <div>
+        <a href="{% url 'generate-pdf' client.id %}" class="btn btn-info btn-lg me-2">
+            🖨️ Imprimer Relevé (PDF)
+        </a>
+        <a href="/admin/gestion/paiement/add/?client={{ client.id }}" target="_blank" class="btn btn-success btn-lg">
+            + Ajouter Paiement
+        </a>
+    </div>
+</div>
+
+<div class="card border-primary mb-4">
+    <div class="card-header fs-4">🧾 Résumé du Compte</div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4">
+                <h4>Total Commandes:</h4>
+                <h3 class="text-warning">{{ summary.total_commandes|floatformat:2 }} DH</h3>
+            </div>
+            <div class="col-md-4">
+                <h4>Total Payé:</h4>
+                <h3 class="text-success">{{ summary.total_paye|floatformat:2 }} DH</h3>
+            </div>
+            <div class="col-md-4">
+                <h4>Solde Final:</h4>
+                {% if summary.solde_final > 0 %}
+                    <h3 class="text-danger">{{ summary.solde_final|floatformat:2 }} DH</h3>
+                    <span class="badge bg-danger">Client khas ykhlssek</span>
+                {% else %}
+                    <h3 class="text-success">{{ summary.solde_final|floatformat:2 }} DH</h3>
+                    <span class="badge bg-success">Compte m-qad</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card border-secondary mb-3">
+            <div class="card-header">Historique des Commandes (Transactions)</div>
+            <div class="card-body">
+                <table class="table table-hover table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Détails</th>
+                            <th>Montant</th>
+                            <th>Avance</th>
+                            <th>Reste</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tx in transactions %}
+                        <tr>
+                            <td>{{ tx.date|date:"Y-m-d" }}</td>
+                            <td>{{ tx.details|default_if_none:"" }}</td>
+                            <td>{{ tx.amount|floatformat:2 }}</td>
+                            <td>{{ tx.avance|floatformat:2 }}</td>
+                            <td>{{ tx.reste_a_payer|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center">Pas de transactions.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card border-secondary mb-3">
+            <div class="card-header">Historique des Paiements</div>
+            <div class="card-body">
+                <table class="table table-hover table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Notes</th>
+                            <th>Montant</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in all_payments %}
+                        <tr>
+                            <td>{{ p.date|date:"Y-m-d" }}</td>
+                            <td>{{ p.notes }}</td>
+                            <td class="text-success">{{ p.amount|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center">Pas de paiements.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

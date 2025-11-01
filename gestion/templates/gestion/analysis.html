@@ -1,0 +1,137 @@
+{% extends 'gestion/base.html' %}
+
+{% block title %}Analyse & Bilan{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>📈 Analyse & Bilan</h1>
+</div>
+
+<div class="card border-primary mb-4">
+    <div class="card-body">
+        <form method="GET" action="." class="row g-3 align-items-center">
+            <div class="col-auto">
+                <label for="start" class="form-label">Date Début:</label>
+                <input type="date" class="form-control" id="start" name="start" value="{{ start_date }}">
+            </div>
+            <div class="col-auto">
+                <label for="end" class="form-label">Date Fin:</label>
+                <input type="date" class="form-control" id="end" name="end" value="{{ end_date }}">
+            </div>
+            <div class="col-auto align-self-end">
+                <button type="submit" class="btn btn-primary">🔄 Actualiser / Générer Bilan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-info mb-4">
+    <div class="card-header fs-4">🧾 Résumé du Bilan</div>
+    <div class="card-body">
+        <div class="row text-center">
+            <div class="col-md-3">
+                <h4>Total Dakhil:</h4>
+                <h3 class="text-success">{{ summary.total_dakhil|floatformat:2 }} DH</h3>
+            </div>
+            <div class="col-md-3">
+                <h4>Total Masarif:</h4>
+                <h3 class="text-danger">{{ summary.total_masarif|floatformat:2 }} DH</h3>
+            </div>
+            <div class="col-md-3">
+                <h4>Profit Net (Bénéfice):</h4>
+                <h3 class="text-info">{{ summary.profit_net|floatformat:2 }} DH</h3>
+            </div>
+            <div class="col-md-3">
+                <h4>Bilan Final (Cash):</h4>
+                {% if summary.bilan_final > 0 %}
+                    <h3 class="text-success">{{ summary.bilan_final|floatformat:2 }} DH</h3>
+                {% else %}
+                    <h3 class="text-danger">{{ summary.bilan_final|floatformat:2 }} DH</h3>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card border-secondary mb-3">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs">
+                    <li class="nav-item">
+                        <a class="nav-link active" data-bs-toggle="tab" href="#depenses_graph">📊 Graph</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#depenses_list">Liste</a>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="depenses_graph">
+                        <img src="data:image/png;base64,{{ chart_expenses }}" class="img-fluid" alt="Graph Dépenses">
+                    </div>
+                    <div class="tab-pane fade" id="depenses_list">
+                        <table class="table table-hover">
+                            <tbody>
+                                {% for item in expenses_by_cat %}
+                                <tr>
+                                    <td>{{ item.category }}</td>
+                                    <td class="text-end text-danger">{{ item.total|floatformat:2 }} DH</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td>Pas de dépenses.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card border-secondary mb-3">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs">
+                    <li class="nav-item">
+                        <a class="nav-link active" data-bs-toggle="tab" href="#entrees_graph">📊 Graph</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#entrees_list">Liste</a>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="entrees_graph">
+                        <img src="data:image/png;base64,{{ chart_entrances }}" class="img-fluid" alt="Graph Entrées">
+                    </div>
+                    <div class="tab-pane fade" id="entrees_list">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Source</th>
+                                    <th class="text-end">Montant</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in entrances_list %}
+                                <tr>
+                                    <td>{{ item.date|date:"Y-m-d" }}</td>
+                                    <td>{{ item.get_source_display }}</td>
+                                    <td class="text-end text-success">{{ item.amount|floatformat:2 }} DH</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="3" class="text-center">Pas d'entrées.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends 'gestion/base.html' %}
+
+{% block title %}Liste des Clients{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>🧑‍💼 Liste des Clients ({{ clients.count }})</h1>
+    <a href="/admin/gestion/client/add/" target="_blank" class="btn btn-success btn-lg">
+        + Ajouter Client
+    </a>
+</div>
+
+<div class="card border-secondary">
+    <div class="card-body">
+        <table class="table table-hover table-striped">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Nom</th>
+                    <th scope="col">Téléphone</th>
+                    <th scope="col">Adresse</th>
+                    <th scope="col">Date Création</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for client in clients %}
+                <tr>
+                    <th scope="row">#{{ client.id }}</th>
+                    <td>{{ client.name }}</td>
+                    <td>{{ client.tel }}</td>
+                    <td>{{ client.address }}</td>
+                    <td>{{ client.created_at|date:"Y-m-d" }}</td>
+                    <td>
+                        <a href="/admin/gestion/client/{{ client.id }}/change/" target="_blank" class="btn btn-primary btn-sm">
+                            ✏️ Modifier
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center">Pas de clients trouvés.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

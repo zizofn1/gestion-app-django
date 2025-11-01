@@ -1,0 +1,48 @@
+{% extends 'gestion/base.html' %}
+
+{% block title %}Liste des Entrées{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>🏦 Liste des Entrées (500 L-lekhrin)</h1>
+    <a href="/admin/gestion/entrance/add/" target="_blank" class="btn btn-success btn-lg">
+        + Ajouter Entrée
+    </a>
+</div>
+
+<div class="card border-secondary">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped">
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Source</th>
+                        <th scope="col">Montant</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entrance in entrances %}
+                    <tr>
+                        <th scope="row">#{{ entrance.id }}</th>
+                        <td>{{ entrance.date|date:"Y-m-d" }}</td>
+                        <td>{{ entrance.get_source_display }}</td> <td class="text-success">{{ entrance.amount|floatformat:2 }}</td>
+                        <td>
+                            <a href="/admin/gestion/entrance/{{ entrance.id }}/change/" target="_blank" class="btn btn-primary btn-sm">
+                                ✏️
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center">Pas d'entrées trouvées.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

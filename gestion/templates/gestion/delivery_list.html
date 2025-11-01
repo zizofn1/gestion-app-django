@@ -1,0 +1,51 @@
+{% extends 'gestion/base.html' %}
+
+{% block title %}Calendrier des Livraisons{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>📅 Calendrier des Livraisons</h1>
+    <a href="/admin/gestion/delivery/add/" target="_blank" class="btn btn-success btn-lg">
+        + Ajouter Livraison
+    </a>
+</div>
+
+<div class="card border-secondary">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped">
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Date Début</th>
+                        <th scope="col">Client</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Durée (jours)</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for delivery in deliveries %}
+                    <tr>
+                        <th scope="row">#{{ delivery.id }}</th>
+                        <td>{{ delivery.date|date:"Y-m-d" }}</td>
+                        <td>{{ delivery.client.name }}</td>
+                        <td>{{ delivery.description }}</td>
+                        <td>{{ delivery.duration_days }}</td>
+                        <td>
+                            <a href="/admin/gestion/delivery/{{ delivery.id }}/change/" target="_blank" class="btn btn-primary btn-sm">
+                                ✏️
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center">Pas de livraisons programmées.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

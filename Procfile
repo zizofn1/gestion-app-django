@@ -1,0 +1,1 @@
+web: gunicorn business_project.wsgi

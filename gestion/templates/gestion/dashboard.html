@@ -1,0 +1,54 @@
+{% extends 'gestion/base.html' %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">Tableau de Bord</h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card border-info mb-3">
+            <div class="card-header">Aujourd'hui</div>
+            <div class="card-body">
+                <h5 class="card-title">Total Dakhil (Cash In)</h5>
+                <p class="card-text fs-3 text-success">{{ stats.dakhil_today|floatformat:2 }} DH</p>
+                <hr>
+                <h5 class="card-title">Total Masarif (Cash Out)</h5>
+                <p class="card-text fs-3 text-danger">{{ stats.masarif_today|floatformat:2 }} DH</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card border-primary mb-3">
+            <div class="card-header">Ce Mois-ci</div>
+            <div class="card-body">
+                <h5 class="card-title">Total Dakhil (Cash In)</h5>
+                <p class="card-text fs-3 text-success">{{ stats.dakhil_month|floatformat:2 }} DH</p>
+                <hr>
+                <h5 class="card-title">Total Masarif (Cash Out)</h5>
+                <p class="card-text fs-3 text-danger">{{ stats.masarif_month|floatformat:2 }} DH</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card border-secondary">
+            <div class="card-header">Bilan Annuel (12 Mois)</div>
+            <div class="card-body text-center">
+                {% if chart_image %}
+                    <img src="data:image/png;base64,{{ chart_image }}" class="img-fluid" alt="Bilan Graph">
+                {% else %}
+                    <p>Pas assez de données pour le graph.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
