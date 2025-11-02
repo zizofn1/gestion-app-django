@@ -1,4 +1,4 @@
-# Fichier: gestion/views.py (v4.0 - Isla7 l-PDF)
+# Fichier: gestion/views.py (v4.3 - Isla7 l-PDF Analyse)
 from django.shortcuts import render, get_object_or_404, redirect
 from .models import Transaction, Expense, Entrance, Paiement, Client, Delivery, AppSettings
 from datetime import datetime, timedelta
@@ -7,6 +7,7 @@ from django.db.models import Sum, F
 from django.contrib import messages
 from django.http import HttpResponse
 import io, base64
+from itertools import groupby # 🟢 HNA L-IMPORT
 
 import matplotlib
 matplotlib.use('Agg') 
@@ -17,9 +18,11 @@ import numpy as np
 import matplotlib.patches as mpatches 
 from matplotlib import cm 
 
-from pdf_generator import PDFGenerator
+from pdf_client_report import ClientPDFGenerator
+from pdf_analysis_report import AnalysisPDFGenerator
 
 # --- Helper Functions (L-7sab) ---
+# ... (Koulchi l-helpers bqaw kifma homa) ...
 def get_dashboard_stats_data(start_date, end_date):
     total_avances = Transaction.objects.filter(date__range=[start_date, end_date]).aggregate(total=Sum('avance'))['total'] or 0
     total_paiements = Paiement.objects.filter(date__range=[start_date, end_date]).aggregate(total=Sum('amount'))['total'] or 0
@@ -155,24 +158,67 @@ def client_history_detail_view(request, client_id):
     }
     return render(request, 'gestion/client_history_detail.html', context)
 
+# Fichier: gestion/views.py
+# ... (Khli l-code li l-foq kifma howa) ...
+
 def analysis_view(request):
-    # ... (Bqa kifma howa) ...
+    # Dakchi l-qdim bqa kifma howa
     today = datetime.now(); default_start = today.replace(day=1).strftime("%Y-%m-%d"); default_end = today.strftime("%Y-%m-%d")
     start_date = request.GET.get('start', default_start); end_date = request.GET.get('end', default_end)
+    
     total_dakhil, total_masarif = get_dashboard_stats_data(start_date, end_date)
     profit_net = get_profit_net_data(start_date, end_date); bilan_final = total_dakhil - total_masarif
     summary = {'total_dakhil': total_dakhil, 'total_masarif': total_masarif, 'profit_net': profit_net, 'bilan_final': bilan_final}
-    expenses_by_cat = get_expenses_by_category_data(start_date, end_date)
+    
+    # -----------------------------------------------------------
+    # 🟢 ISLA7 (v5.1): Jbna l-code d l-7sab men l-function d l-PDF
+    # -----------------------------------------------------------
+    
+    # 1. Kanakhdo l-masarif l-3ama
+    expenses_by_cat_qs = get_expenses_by_category_data(start_date, end_date)
+    merged_expenses = {item['category']: item['total'] for item in expenses_by_cat_qs}
+    
+    # 2. Kanakhdo l-masarif d l-clients (Transactions)
+    client_frais = Transaction.objects.filter(date__range=[start_date, end_date]).aggregate(
+        total_bois=Sum('prix_bois'), total_chant=Sum('prix_chant'),
+        total_livraison=Sum('frais_livraison'), total_accessoires=Sum('accessoires')
+    )
+    
+    # 3. Kanjm3o l-masarif
+    merged_expenses['Frais Bois (Clients)'] = merged_expenses.get('Frais Bois (Clients)', 0) + (client_frais['total_bois'] or 0)
+    merged_expenses['Frais Chant (Clients)'] = merged_expenses.get('Frais Chant (Clients)', 0) + (client_frais['total_chant'] or 0)
+    merged_expenses['Frais Livraison (Clients)'] = merged_expenses.get('Frais Livraison (Clients)', 0) + (client_frais['total_livraison'] or 0)
+    merged_expenses['Frais Accessoires (Clients)'] = merged_expenses.get('Frais Accessoires (Clients)', 0) + (client_frais['total_accessoires'] or 0)
+    
+    # 4. Kanqado l-lista l-finalia
+    final_expenses_data = []
+    for category, total in merged_expenses.items():
+        if total > 0: 
+            final_expenses_data.append({'category': category, 'total': total})
+    final_expenses_data.sort(key=lambda x: x['total'], reverse=True)
+    
+    # --- (Nihayat l-Isla7) ---
+
+    # Bqa nefs l-code d l-Entrances
     entrances_by_source = get_entrances_by_source_data(start_date, end_date)
     entrances_list = get_entrances_in_period_data(start_date, end_date)
-    chart_expenses = generate_pie_chart(expenses_by_cat, "Dépenses par Catégorie", 'total', 'category')
+    
+    # 🟢 ISLA7: Kansta3mlo l-data l-jdida l-s7i7a
+    chart_expenses = generate_pie_chart(final_expenses_data, "Dépenses Totales par Catégorie", 'total', 'category')
     chart_entrances = generate_pie_chart(entrances_by_source, "Entrées par Source", 'total', 'source')
+    
     context = {
         'start_date': start_date, 'end_date': end_date, 'summary': summary,
-        'expenses_by_cat': expenses_by_cat, 'entrances_list': entrances_list,
+        
+        # 🟢 ISLA7: Kansefto l-lista l-s7i7a l-template
+        'expenses_by_cat_list': final_expenses_data, 
+        
+        'entrances_list': entrances_list,
         'chart_expenses': chart_expenses, 'chart_entrances': chart_entrances
     }
     return render(request, 'gestion/analysis.html', context)
+
+# ... (Khli l-code li l-te7t kifma howa) ...
 
 def delivery_list_view(request):
     # ... (Bqa kifma howa) ...
@@ -196,37 +242,27 @@ def settings_view(request):
     return render(request, 'gestion/settings.html', context)
 
 # -----------------------------------------------
-# 🟢 ISLA7 (v4.0): L-Function dial l-PDF
+# 🟢 ISLA7 (v4.3): L-Function dial l-PDF dial l-Client
 # -----------------------------------------------
 def generate_pdf_statement(request, client_id):
-    # 1. N-jibo l-data
     client = get_object_or_404(Client, id=client_id)
     transactions_qs = Transaction.objects.filter(client=client).order_by('date')
     paiements_qs = Paiement.objects.filter(client=client).order_by('date')
     settings, created = AppSettings.objects.get_or_create(pk=1) 
-
-    # 2. N-7sbo l-Résumé
     total_commandes = transactions_qs.aggregate(models.Sum('amount'))['amount__sum'] or 0
     total_avances = transactions_qs.aggregate(models.Sum('avance'))['avance__sum'] or 0
     total_paiements_libres = paiements_qs.aggregate(models.Sum('amount'))['amount__sum'] or 0
     total_paye = total_avances + total_paiements_libres
     solde_final = total_commandes - total_paye
     summary_data = {
-        "total_cmd": total_commandes,
-        "total_paye": total_paye,
-        "solde": solde_final
+        "total_cmd": total_commandes, "total_paye": total_paye, "solde": solde_final
     }
     
-    # 3. N-Wjdo l-data l-l-PDF
-    
-    # L-liste dial l-Transactions (4 items)
     transactions_data = []
     for t in transactions_qs:
         transactions_data.append(
             (t.date, t.category or "", t.details or "", f"{t.amount:,.2f}")
         )
-
-    # L-liste dial l-Paiements (3 items)
     all_payments_data = []
     for tx in transactions_qs.filter(avance__gt=0): 
         all_payments_data.append(
@@ -238,23 +274,84 @@ def generate_pdf_statement(request, client_id):
         )
     all_payments_data.sort(key=lambda x: x[0]) 
 
-    # 4. N-creyiw l-response dial l-PDF
     response = HttpResponse(content_type='application/pdf')
     file_name = f"Releve_{client.name}_{datetime.now().strftime('%Y-%m-%d')}.pdf"
     response['Content-Disposition'] = f'attachment; filename="{file_name}"'
 
     try:
-        pdf = PDFGenerator(response, settings)
+        pdf = ClientPDFGenerator(response, settings) 
         
-        # 5. N-passiw l-data l-s7i7a
         pdf.generate_statement(
             client_name=client.name, 
-            transactions_data=transactions_data, 
-            paiements_data=all_payments_data,   
+            transactions_data=transactions_data,
+            paiements_data=all_payments_data,
             summary_data=summary_data
         )
         return response
     except Exception as e:
-        print(f"Erreur PDF: {e}")
-        messages.error(request, f"Mochkil f l-génération PDF: {e}")
+        print(f"Erreur PDF (Client): {e}")
+        messages.error(request, f"Mochkil f l-génération PDF (Client): {e}")
         return redirect('client-history-detail', client_id=client_id)
+
+# -----------------------------------------------
+# 🟢 ISLA7 (v4.3): L-Function dial l-PDF dial l-Analyse
+# -----------------------------------------------
+def download_analysis_report(request):
+    start_date = request.GET.get('start', datetime.now().replace(day=1).strftime("%Y-%m-%d"))
+    end_date = request.GET.get('end', datetime.now().strftime("%Y-%m-%d"))
+
+    settings, created = AppSettings.objects.get_or_create(pk=1)
+    total_dakhil, total_masarif = get_dashboard_stats_data(start_date, end_date)
+    profit_net = get_profit_net_data(start_date, end_date)
+    bilan_final = total_dakhil - total_masarif
+    summary = {
+        'total_dakhil': total_dakhil, 'total_masarif': total_masarif,
+        'profit_net': profit_net, 'bilan_final': bilan_final
+    }
+    
+    expenses_by_cat_qs = get_expenses_by_category_data(start_date, end_date)
+    merged_expenses = {item['category']: item['total'] for item in expenses_by_cat_qs}
+    client_frais = Transaction.objects.filter(date__range=[start_date, end_date]).aggregate(
+        total_bois=Sum('prix_bois'), total_chant=Sum('prix_chant'),
+        total_livraison=Sum('frais_livraison'), total_accessoires=Sum('accessoires')
+    )
+    merged_expenses['Frais Bois (Clients)'] = merged_expenses.get('Frais Bois (Clients)', 0) + (client_frais['total_bois'] or 0)
+    merged_expenses['Frais Chant (Clients)'] = merged_expenses.get('Frais Chant (Clients)', 0) + (client_frais['total_chant'] or 0)
+    merged_expenses['Frais Livraison (Clients)'] = merged_expenses.get('Frais Livraison (Clients)', 0) + (client_frais['total_livraison'] or 0)
+    merged_expenses['Frais Accessoires (Clients)'] = merged_expenses.get('Frais Accessoires (Clients)', 0) + (client_frais['total_accessoires'] or 0)
+    
+    final_expenses_data = []
+    for category, total in merged_expenses.items():
+        if total > 0: 
+            final_expenses_data.append({'category': category, 'total': total})
+    final_expenses_data.sort(key=lambda x: x['total'], reverse=True)
+
+    entrances_by_source = get_entrances_by_source_data(start_date, end_date)
+    entrances_list = get_entrances_in_period_data(start_date, end_date)
+    
+    chart_expenses = generate_pie_chart(final_expenses_data, "Dépenses Totales par Catégorie", 'total', 'category')
+    chart_entrances = generate_pie_chart(entrances_by_source, "Entrées par Source", 'total', 'source')
+    
+    all_transactions = Transaction.objects.filter(date__range=[start_date, end_date]).select_related('client').order_by('client__name', 'date')
+
+    response = HttpResponse(content_type='application/pdf')
+    file_name = f"Rapport_Analyse_{start_date}_au_{end_date}.pdf"
+    response['Content-Disposition'] = f'attachment; filename="{file_name}"'
+
+    try:
+        pdf = AnalysisPDFGenerator(response, settings)
+        pdf.generate_report(
+            start_date=start_date,
+            end_date=end_date,
+            summary=summary,
+            chart_expenses=chart_expenses,
+            chart_entrances=chart_entrances,
+            expenses_list=final_expenses_data,
+            entrances_list=entrances_list,
+            all_transactions=all_transactions
+        )
+        return response
+    except Exception as e:
+        print(f"Erreur PDF (Analyse): {e}")
+        messages.error(request, f"Mochkil f l-génération PDF (Analyse): {e}")
+        return redirect('analysis')

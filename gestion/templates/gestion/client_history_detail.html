@@ -6,9 +6,6 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1>Bilan dial: <span class="text-info">{{ client.name }}</span></h1>
     <div>
-        <a href="{% url 'generate-pdf' client.id %}" class="btn btn-info btn-lg me-2">
-            🖨️ Imprimer Relevé (PDF)
-        </a>
         <a href="/admin/gestion/paiement/add/?client={{ client.id }}" target="_blank" class="btn btn-success btn-lg">
             + Ajouter Paiement
         </a>
@@ -73,7 +70,6 @@
             </div>
         </div>
     </div>
-    
     <div class="col-md-4">
         <div class="card border-secondary mb-3">
             <div class="card-header">Historique des Paiements</div>
